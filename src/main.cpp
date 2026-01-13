@@ -22,11 +22,6 @@ int main() {
     // SDL 初期化 / window / renderer 生成後に呼ばれる Setting のファクトリ
     const auto factory = [=](SDL_Window* window,
                              SDL_Renderer* renderer) -> std::shared_ptr<const Setting> {
-        // もともと main に書いていた設定値をここに移す
-
-        (void)window;
-        (void)renderer;
-
         // フォントを SDL_ttf からロードし、shared_ptr で管理
         global_setting::FontPtr font{
             TTF_OpenFont("assets/Noto_Sans_JP/static/NotoSansJP-Regular.ttf", cell_height),
