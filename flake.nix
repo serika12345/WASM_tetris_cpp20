@@ -6,18 +6,28 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      flake-utils,
+    }:
+    flake-utils.lib.eachDefaultSystem (
+      system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
       in
       {
-        devShell = pkgs.mkShell {
-          buildInputs = with pkgs; [
+        devShells.default = pkgs.mkShell {
+          # コンパイルを実行するマシン上で動くツール群
+          nativeBuildInputs = with pkgs; [
             cmake
             pkg-config
             clang
+          ];
 
+          # リンク対象となるライブラリ群
+          buildInputs = with pkgs; [
             entt
             gtest
             SDL2
@@ -28,5 +38,6 @@
             boost
           ];
         };
-      });
+      }
+    );
 }
