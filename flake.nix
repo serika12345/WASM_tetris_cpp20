@@ -38,6 +38,10 @@
             tl-expected
             boost
           ];
+
+          shellHook = ''
+            export CMAKE_GENERATOR=Ninja
+          '';
         };
       }
     );

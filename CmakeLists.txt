@@ -1,34 +1,8 @@
 cmake_minimum_required(VERSION 3.28)
 
-# Homebrew LLVM の clang/clang++ を優先採用(初回 configure 時のみ効く)
-# 既に -DCMAKE_CXX_COMPILER を渡されている場合は尊重します。
-if(APPLE AND NOT DEFINED CMAKE_CXX_COMPILER)
-        # よくある Homebrew のインストール先を優先探索
-        list(APPEND _LLVM_HINTS
-                /opt/homebrew/opt/llvm/bin # Apple Silicon
-                /usr/local/opt/llvm/bin # Intel Mac
-        )
-        find_program(LLVM_CLANGXX NAMES clang++ HINTS ${_LLVM_HINTS})
-        if(LLVM_CLANGXX)
-                # C 言語は使わないなら C は設定不要(不要な警告回避のため)
-                set(CMAKE_CXX_COMPILER "${LLVM_CLANGXX}" CACHE FILEPATH "C++ compiler" FORCE)
-        endif()
-endif()
-
-# macOS SDK を明示(clang-scan-deps が system headers を確実に解決できるように)
-if(APPLE AND NOT CMAKE_OSX_SYSROOT)
-        execute_process(
-                COMMAND xcrun --sdk macosx --show-sdk-path
-                OUTPUT_VARIABLE _SDK_PATH
-                OUTPUT_STRIP_TRAILING_WHITESPACE
-                ERROR_QUIET
-        )
-        if(_SDK_PATH)
-                set(CMAKE_OSX_SYSROOT "${_SDK_PATH}" CACHE PATH "macOS SDK path" FORCE)
-        endif()
-endif()
-
 project(tertis LANGUAGES CXX)
+
+set(CMAKE_MAKE_PROGRAM "ninja")
 
 # C++20 + モジュールスキャン
 set(CMAKE_CXX_STANDARD 20)
@@ -61,7 +35,7 @@ target_sources(core
 )
 
 # 共通パッケージ(コア側にぶら下げる)
-find_package(tl-expected CONFIG REQUIRED)
+find_package(tl-expected REQUIRED)
 target_link_libraries(core PUBLIC tl::expected)
 
 # ▼ userImpl: ユーザ実装側ライブラリ
@@ -105,7 +79,7 @@ add_dependencies(app copy_assets)
 
 
 # GoogleTest は本番アプリにはリンクしない(**ここが重要**)
-# find_package(GTest CONFIG REQUIRED) はテスト節で行う
+# find_package(GTest REQUIRED) はテスト節で行う
 
 # boost stacktrace の設定
 if(NOT EMSCRIPTEN AND APPLE)
@@ -121,36 +95,20 @@ endif()
 
 # ネイティブ専用 SDL2 関連パッケージ
 if(NOT EMSCRIPTEN)
-        find_package(SDL2 CONFIG REQUIRED)
+        find_package(PkgConfig REQUIRED)
+
+        pkg_search_module(SDL2 REQUIRED sdl2)
+        pkg_search_module(SDL2_IMAGE REQUIRED SDL2_image)
+        pkg_search_module(SDL2_MIXER REQUIRED SDL2_mixer)
+        pkg_search_module(SDL2_TTF REQUIRED SDL2_ttf)
+
         # userImpl はレンダリングで SDL2 を使用
-        target_link_libraries(user_impl PRIVATE SDL2::SDL2 SDL2::SDL2main)
+        target_include_directories(user_impl PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_IMAGE_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS})
+        target_link_libraries(user_impl PRIVATE ${SDL2_LIBRARIES} ${SDL2_IMAGE_LIBRARIES} ${SDL2_MIXER_LIBRARIES} ${SDL2_TTF_LIBRARIES})
+
         # 既存の構成との互換性維持のため app にもそのままリンク
-        target_link_libraries(app PRIVATE SDL2::SDL2 SDL2::SDL2main)
-
-        find_package(SDL2_image CONFIG REQUIRED)
-        target_link_libraries(user_impl PRIVATE
-                $<IF:$<TARGET_EXISTS:SDL2_image::SDL2_image>,SDL2_image::SDL2_image,SDL2_image::SDL2_image-static>
-        )
-        target_link_libraries(app PRIVATE
-                $<IF:$<TARGET_EXISTS:SDL2_image::SDL2_image>,SDL2_image::SDL2_image,SDL2_image::SDL2_image-static>
-        )
-
-        find_package(SDL2_mixer CONFIG REQUIRED)
-        target_link_libraries(user_impl PRIVATE
-                $<IF:$<TARGET_EXISTS:SDL2_mixer::SDL2_mixer>,SDL2_mixer::SDL2_mixer,SDL2_mixer::SDL2_mixer-static>
-        )
-        target_link_libraries(app PRIVATE
-                $<IF:$<TARGET_EXISTS:SDL2_mixer::SDL2_mixer>,SDL2_mixer::SDL2_mixer,SDL2_mixer::SDL2_mixer-static>
-        )
-
-        find_package(SDL2_ttf CONFIG REQUIRED)
-        target_link_libraries(user_impl PRIVATE
-                $<IF:$<TARGET_EXISTS:SDL2_ttf::SDL2_ttf>,SDL2_ttf::SDL2_ttf,SDL2_ttf::SDL2_ttf-static>
-        )
-        target_link_libraries(app PRIVATE
-                $<IF:$<TARGET_EXISTS:SDL2_ttf::SDL2_ttf>,SDL2_ttf::SDL2_ttf,SDL2_ttf::SDL2_ttf-static>
-        )
-
+        target_include_directories(app PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_IMAGE_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS})
+        target_link_libraries(app PRIVATE ${SDL2_LIBRARIES} ${SDL2_IMAGE_LIBRARIES} ${SDL2_MIXER_LIBRARIES} ${SDL2_TTF_LIBRARIES})
 endif()
 
 # Emscripten + SDL2 (Ports) を使う場合のリンクオプション
@@ -186,7 +144,7 @@ endif()
 # ▼ テスト用バイナリ(**GUI 依存を切り離す**)
 include(CTest)
 if(BUILD_TESTING AND NOT EMSCRIPTEN)
-        find_package(GTest CONFIG REQUIRED)
+        find_package(GTest REQUIRED)
 
         # tests フォルダ以下のすべての .cpp を自動的に収集
         file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
