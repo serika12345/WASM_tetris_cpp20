@@ -24,6 +24,7 @@
             cmake
             pkg-config
             clang
+            ninja
           ];
 
           # リンク対象となるライブラリ群
