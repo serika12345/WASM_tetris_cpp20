@@ -2,33 +2,25 @@
     "version": 7,
     "configurePresets": [
         {
-            "name": "vcpkg",
+            "name": "native",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-                "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++",
                 "CMAKE_MAKE_PROGRAM": "ninja",
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++",
                 "BUILD_TESTING": "ON"
             }
         },
         {
             "name": "emscripten-debug",
             "displayName": "Emscripten Debug",
-            "inherits": "vcpkg",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/emscripten-debug",
-            "environment": {
-                "EMSDK": "$env{HOME}/emsdk",
-                "EMSCRIPTEN": "$env{HOME}/emsdk/upstream/emscripten",
-                "PATH": "/opt/homebrew/bin:$penv{PATH}"
-            },
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
-                "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{EMSCRIPTEN}/cmake/Modules/Platform/Emscripten.cmake",
-                "VCPKG_TARGET_TRIPLET": "wasm32-emscripten",
-                "CMAKE_CXX_COMPILER": "$env{EMSCRIPTEN}/em++",
+                "CMAKE_CXX_COMPILER": "em++",
                 "BUILD_TESTING": "OFF"
             }
         },
@@ -52,15 +44,15 @@
             "configurePreset": "emscripten-release"
         },
         {
-            "name": "vcpkg",
-            "configurePreset": "vcpkg",
+            "name": "native",
+            "configurePreset": "native",
             "targets": ["app", "app_tests"]
         }
     ],
     "testPresets": [
         {
-            "name": "vcpkg",
-            "configurePreset": "vcpkg",
+            "name": "native",
+            "configurePreset": "native",
             "output": {
                 "verbosity": "verbose"
             },
@@ -72,11 +64,11 @@
     ],
     "workflowPresets": [
         {
-            "name": "vcpkg-with-tests",
+            "name": "native-with-tests",
             "steps": [
-                { "type": "configure", "name": "vcpkg" },
-                { "type": "build", "name": "vcpkg" },
-                { "type": "test", "name": "vcpkg" }
+                { "type": "configure", "name": "native" },
+                { "type": "build", "name": "native" },
+                { "type": "test", "name": "native" }
             ]
         }
     ]
