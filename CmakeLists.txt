@@ -102,6 +102,10 @@ if(NOT EMSCRIPTEN)
         pkg_search_module(SDL2_MIXER REQUIRED SDL2_mixer)
         pkg_search_module(SDL2_TTF REQUIRED SDL2_ttf)
 
+        # core も SDL2 に依存しているためインクルードパスとリンクを追加
+        target_include_directories(core PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_IMAGE_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS})
+        target_link_libraries(core PRIVATE ${SDL2_LIBRARIES} ${SDL2_IMAGE_LIBRARIES} ${SDL2_MIXER_LIBRARIES} ${SDL2_TTF_LIBRARIES})
+
         # userImpl はレンダリングで SDL2 を使用
         target_include_directories(user_impl PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_IMAGE_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS})
         target_link_libraries(user_impl PRIVATE ${SDL2_LIBRARIES} ${SDL2_IMAGE_LIBRARIES} ${SDL2_MIXER_LIBRARIES} ${SDL2_TTF_LIBRARIES})
