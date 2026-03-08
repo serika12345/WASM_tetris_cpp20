@@ -20,10 +20,12 @@
       {
         devShells.default = pkgs.mkShell {
           # コンパイルを実行するマシン上で動くツール群
+          # clang-toolsがないとC++20の標準ライブラリのヘッダファイルが見つからないらしい
+          # https://discourse.nixos.org/t/aarch64-darwin-c-cstddef-not-found/62523
           nativeBuildInputs = with pkgs; [
             cmake
             pkg-config
-            clang
+            llvmPackages.clang-tools
             ninja
           ];
 
