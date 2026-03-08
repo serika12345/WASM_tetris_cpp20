@@ -35,8 +35,27 @@ target_sources(core
 )
 
 # 共通パッケージ(コア側にぶら下げる)
+# Emscriptenビルド時にホスト(Nixpkgs)のヘッダーオンリーライブラリを見つけるための設定
+if(EMSCRIPTEN)
+        set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
+        set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE BOTH)
+
+        # Nix環境などでemscan-depsの絶対パスが誤って解決される場合があるため、PATHから探すように強制する
+        set(CMAKE_CXX_SCAN_DEP "emscan-deps")
+endif()
+
 find_package(tl-expected REQUIRED)
-target_link_libraries(core PUBLIC tl::expected)
+# EnTTパッケージを検索してcoreにリンクさせる（entt.hppエラー解消）
+# EnTTはヘッダーオンリーですが、ホスト(64bit)用のパッケージ設定を
+# wasm32(32bit)ターゲットで強制的に読み込ませるためのワークアラウンド
+set(_BACKUP_CMAKE_SIZEOF_VOID_P ${CMAKE_SIZEOF_VOID_P})
+set(CMAKE_SIZEOF_VOID_P 8) # 一時的に64bit環境であると偽装する
+
+find_package(EnTT REQUIRED)
+
+# 元のポインタサイズ(4 = 32bit)に戻す
+set(CMAKE_SIZEOF_VOID_P ${_BACKUP_CMAKE_SIZEOF_VOID_P})
+target_link_libraries(core PUBLIC tl::expected EnTT::EnTT)
 
 # ▼ userImpl: ユーザ実装側ライブラリ
 add_library(user_impl)
@@ -118,6 +137,35 @@ endif()
 # Emscripten + SDL2 (Ports) を使う場合のリンクオプション
 # -sUSE_SDL=2 はリンク時オプションなので target_link_options で指定
 if(EMSCRIPTEN)
+        # --- ここから追加・修正: pkgconfig ディレクトリの事前作成 ---
+        # キャッシュディレクトリのパスを取得して、pkgconfigフォルダを強制作成する
+        find_program(EMCONFIG_CMD em-config)
+        if(EMCONFIG_CMD)
+                execute_process(
+                        COMMAND ${EMCONFIG_CMD} CACHE
+                        OUTPUT_VARIABLE _em_cache_dir
+                        OUTPUT_STRIP_TRAILING_WHITESPACE
+                )
+                if(_em_cache_dir)
+                        message(STATUS "Emscripten Cache Dir: ${_em_cache_dir}")
+                        file(MAKE_DIRECTORY "${_em_cache_dir}/sysroot/lib/pkgconfig")
+                endif()
+        endif()
+
+        # emscan-deps のキャッシュ不足エラーを回避するため、CMake構成時にPortsを事前ビルドする
+        find_program(EMBUILDER_CMD embuilder)
+        if(EMBUILDER_CMD)
+                message(STATUS "Pre-building Emscripten ports (SDL2, zlib, etc.) to warm up cache...")
+                execute_process(
+                        COMMAND ${EMBUILDER_CMD} build sdl2 sdl2-image sdl2-mixer sdl2-ttf zlib
+                        RESULT_VARIABLE _embuilder_res
+                )
+                if(NOT _embuilder_res EQUAL 0)
+                        message(WARNING "Failed to pre-build Emscripten ports. Dependency scanning might fail.")
+                endif()
+        endif()
+        # --- 追加・修正ここまで ---
+
         # SDL 関連の port フラグ（コンパイル時にも必要）
         set(_EMSCRIPTEN_SDL_FLAGS
                 "-sUSE_SDL=2"
@@ -127,6 +175,8 @@ if(EMSCRIPTEN)
         )
 
         # SDL のヘッダをインクルードするターゲットのコンパイル時にもフラグを渡す
+        # core ターゲットの依存解析(emscan-deps)を成功させるために core にも PUBLIC で追加
+        target_compile_options(core PUBLIC ${_EMSCRIPTEN_SDL_FLAGS})
         target_compile_options(user_impl PRIVATE ${_EMSCRIPTEN_SDL_FLAGS})
         target_compile_options(app PRIVATE ${_EMSCRIPTEN_SDL_FLAGS})
 
@@ -143,14 +193,12 @@ if(EMSCRIPTEN)
         set_target_properties(app PROPERTIES SUFFIX ".html")
 endif()
 
-
-
 # ▼ テスト用バイナリ(**GUI 依存を切り離す**)
 include(CTest)
 if(BUILD_TESTING AND NOT EMSCRIPTEN)
         find_package(GTest REQUIRED)
 
-        # tests フォルダ以下のすべての .cpp を自動的に収集
+        # tests フォルダ以下のすべての.cpp を自動的に収集
         file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp"
         )
@@ -168,7 +216,6 @@ if(BUILD_TESTING AND NOT EMSCRIPTEN)
                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         )
 endif()
-
 
 # 任意: デバッグ用に選択されたコンパイラ/SDK をログ表示
 message(STATUS "CMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")

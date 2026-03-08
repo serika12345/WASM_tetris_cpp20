@@ -16,6 +16,19 @@
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
+        customEmscripten = pkgs.emscripten.overrideAttrs (oldAttrs: {
+          postInstall = (oldAttrs.postInstall or "") + ''
+            # 1. $out/bin に emscan-deps の実行可能ラッパーを作成し、必要な環境変数を注入する
+            makeWrapper $out/share/emscripten/emscan-deps.py $out/bin/emscan-deps \
+              --set NODE_PATH "$nodeModules" \
+              --set EM_EXCLUSIVE_CACHE_ACCESS "1" \
+              --set PYTHON "${pkgs.python3}/bin/python" \
+              --run "source $out/share/emscripten/locate_cache.sh"
+
+            # 2. CMake (Emscripten.cmake) が見つけられるように、share/emscripten 配下にもシンボリックリンクを配置する
+            ln -s $out/bin/emscan-deps $out/share/emscripten/emscan-deps
+          '';
+        });
       in
       {
         devShells.default = pkgs.mkShell {
@@ -27,6 +40,7 @@
             pkg-config
             llvmPackages.clang-tools
             ninja
+            customEmscripten
           ];
 
           # リンク対象となるライブラリ群
