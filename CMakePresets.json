@@ -20,7 +20,7 @@
             "binaryDir": "${sourceDir}/build/emscripten-debug",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_CXX_COMPILER": "em++",
+                "CMAKE_TOOLCHAIN_FILE": "$env{EMSCRIPTEN_TOOLCHAIN_FILE}",
                 "BUILD_TESTING": "OFF"
             }
         },
