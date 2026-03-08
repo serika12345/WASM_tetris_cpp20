@@ -57,6 +57,7 @@
 
           shellHook = ''
             export CMAKE_GENERATOR=Ninja
+            export CMAKE_TOOLCHAIN_FILE=${customEmscripten}/share/emscripten/cmake/Modules/Platform/Emscripten.cmake
           '';
         };
       }
